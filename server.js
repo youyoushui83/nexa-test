@@ -58,7 +58,7 @@ async function main() {
     inbounds: [{
       listen: '0.0.0.0', port: Number(port), protocol: 'vless',
       settings: { clients: [{ id: UUID }], decryption: 'none' },
-      streamSettings: { network: 'xhttp', xhttpSettings: { path: XPATH, mode: 'auto' } }
+      streamSettings: { network: 'grpc', grpcSettings: { serviceName: XPATH.replace(/^\//,'') } }
     }],
     outbounds: [{ protocol: 'freedom' }]
   };
