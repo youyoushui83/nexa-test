@@ -6,7 +6,6 @@ const { spawn } = require('child_process');
 const port = process.env.PORT || 3000;
 const UUID = process.env.UUID || '';
 const XPATH = process.env.XPATH || '/xhttp';
-const SVC = XPATH.replace(/^\//, '');
 function download(url, dest) {
   return new Promise((resolve, reject) => {
     https.get(url, { headers: { 'User-Agent': 'node' } }, (res) => {
@@ -43,28 +42,10 @@ function extractEntry(zipPath, name, outPath) {
   }
   return false;
 }
-const net = require('net');
-function startFront() {
-  const server = net.createServer((sock) => {
-    sock.once('data', (chunk) => {
-      if (chunk.subarray(0, 4).toString() === 'PRI ') {
-        const up = net.connect(3001, '127.0.0.1', () => {
-          up.write(chunk);
-          sock.pipe(up);
-          up.pipe(sock);
-        });
-        up.on('error', () => sock.destroy());
-        sock.on('error', () => up.destroy());
-      } else {
-        sock.end('HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 3\r\nConnection: close\r\n\r\nok\n');
-      }
-    });
-    sock.on('error', () => {});
-  });
-  server.listen(port, () => console.log('front listening', port));
-}
 async function main() {
-  startFront();
+  const placeholder = http.createServer((req, res) => { res.writeHead(200); res.end('ok\n'); });
+  await new Promise(r => placeholder.listen(port, r));
+  console.log('placeholder listening', port);
   if (!fs.existsSync('./xray')) {
     console.log('downloading xray...');
     await download('https://github.com/XTLS/Xray-core/releases/latest/download/Xray-linux-64.zip', 'xray.zip');
@@ -75,13 +56,14 @@ async function main() {
   const cfg = {
     log: { loglevel: 'warning' },
     inbounds: [{
-      listen: '127.0.0.1', port: 3001, protocol: 'vless',
+      listen: '0.0.0.0', port: Number(port), protocol: 'vless',
       settings: { clients: [{ id: UUID }], decryption: 'none' },
-      streamSettings: { network: 'grpc', grpcSettings: { serviceName: SVC } }
+      streamSettings: { network: 'xhttp', xhttpSettings: { path: XPATH, mode: 'auto' } }
     }],
     outbounds: [{ protocol: 'freedom' }]
   };
   fs.writeFileSync('config.json', JSON.stringify(cfg));
+  await new Promise(r => placeholder.close(r));
   const p = spawn('./xray', ['run','-c','config.json'], { stdio: 'inherit' });
   p.on('exit', (c) => { console.log('xray exited', c); process.exit(1); });
 }
